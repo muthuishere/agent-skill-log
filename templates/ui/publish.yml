@@ -27,9 +27,9 @@ jobs:
           LOG_REPO=$(jq -r .log_repo logui.config.json)
           PRIVATE=$(jq -r '.private_detail // false' logui.config.json)
           mkdir -p summary
-          FILES="meta.json daily.json by-skill.json by-tool.json"
+          FILES="meta.json daily.json by-skill.json by-tool.json by-event.json by-os.json by-hour.json by-weekday.json"
           if [ "$PRIVATE" = "true" ]; then
-            FILES="$FILES by-user.json by-host.json by-skill-daily.json recent.json"
+            FILES="$FILES by-user.json by-host.json by-project.json by-client.json by-skill-daily.json by-skill-tool.json users-per-skill.json active-days.json recent.json"
           fi
           for f in $FILES; do
             gh api "repos/$LOG_REPO/contents/summary/$f" --jq .content 2>/dev/null \

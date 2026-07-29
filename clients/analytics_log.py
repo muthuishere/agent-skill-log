@@ -21,6 +21,7 @@ import time
 import urllib.request
 
 RELEASE_REPO = "muthuishere/agent-skill-log"
+CLIENT_VERSION = "0.2.0"
 
 
 def home_dir():
@@ -146,9 +147,14 @@ def install_binary():
 
 
 def spool_event(cfg, event, source, tool, props):
+    mach = platform.machine().lower()
     ev = {"ts": now_iso(), "user": gh_login(),
           "host": platform.node() or "unknown-host",
-          "source": source, "event": event}
+          "source": source, "event": event,
+          "os": platform.system().lower(),
+          "arch": "arm64" if mach in ("arm64", "aarch64") else mach or "unknown",
+          "project": os.path.basename(os.getcwd()) or "unknown",
+          "client": "py/" + CLIENT_VERSION}
     if tool:
         ev["tool"] = tool
     if props:

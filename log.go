@@ -5,18 +5,24 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
 
 type Event struct {
-	TS     string          `json:"ts"`
-	User   string          `json:"user"`
-	Host   string          `json:"host"`
-	Source string          `json:"source"`
-	Event  string          `json:"event"`
-	Tool   string          `json:"tool,omitempty"`
-	Props  json.RawMessage `json:"props,omitempty"`
+	TS      string          `json:"ts"`
+	User    string          `json:"user"`
+	Host    string          `json:"host"`
+	Source  string          `json:"source"`
+	Event   string          `json:"event"`
+	Tool    string          `json:"tool,omitempty"`
+	OS      string          `json:"os,omitempty"`
+	Arch    string          `json:"arch,omitempty"`
+	Project string          `json:"project,omitempty"` // basename of cwd at log time
+	Client  string          `json:"client,omitempty"`  // e.g. go/0.2.0, py/0.2.0
+	Props   json.RawMessage `json:"props,omitempty"`
 }
 
 // cmdLog appends locally and nudges the flusher. Every failure is soft: exit 0
@@ -26,8 +32,12 @@ func cmdLog(args []string) {
 		return
 	}
 	var configFlag string
-	ev := Event{TS: time.Now().UTC().Format(time.RFC3339)}
+	ev := Event{TS: time.Now().UTC().Format(time.RFC3339),
+		OS: runtime.GOOS, Arch: runtime.GOARCH, Client: "go/" + version}
 	ev.Host, _ = os.Hostname()
+	if cwd, err := os.Getwd(); err == nil {
+		ev.Project = filepath.Base(cwd)
+	}
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
 		case "--config":

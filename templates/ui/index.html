@@ -40,8 +40,16 @@
   <div class="card"><h2>Daily volume (30d)</h2><div class="bars" id="daily"></div></div>
   <div class="card"><h2>By skill</h2><div id="byskill"></div></div>
   <div class="card"><h2>By tool</h2><div id="bytool"></div></div>
+  <div class="card"><h2>By event</h2><div id="byevent"></div></div>
+  <div class="card"><h2>By OS</h2><div id="byos"></div></div>
+  <div class="card"><h2>Hour of day (UTC)</h2><div class="bars" id="byhour"></div></div>
+  <div class="card"><h2>By weekday</h2><div id="byweekday"></div></div>
   <div class="card" data-private hidden><h2>By user</h2><div id="byuser"></div></div>
   <div class="card" data-private hidden><h2>By host</h2><div id="byhost"></div></div>
+  <div class="card" data-private hidden><h2>By project</h2><div id="byproject"></div></div>
+  <div class="card" data-private hidden><h2>Users per skill</h2><div id="usersperskill"></div></div>
+  <div class="card" data-private hidden><h2>Active days per user</h2><div id="activedays"></div></div>
+  <div class="card" data-private hidden><h2>Client versions</h2><div id="byclient"></div></div>
 </div>
 <div class="card tablewrap" data-private hidden>
   <h2>Recent events</h2>
@@ -69,8 +77,10 @@ function renderRecent() {
        <td class="props">${e.props ? JSON.stringify(e.props) : ''}</td></tr>`).join('');
   document.getElementById('recent').innerHTML = rowsHtml || '<tr><td colspan="7">no matching events</td></tr>';
 }
-Promise.all([cfg, j('meta.json'), j('daily.json'), j('by-skill.json'), j('by-tool.json')])
-  .then(async ([conf, meta, daily, bySkill, byTool]) => {
+Promise.all([cfg, j('meta.json'), j('daily.json'), j('by-skill.json'), j('by-tool.json'),
+             j('by-event.json').catch(()=>({})), j('by-os.json').catch(()=>({})),
+             j('by-hour.json').catch(()=>({})), j('by-weekday.json').catch(()=>({}))])
+  .then(async ([conf, meta, daily, bySkill, byTool, byEvent, byOS, byHour, byWeekday]) => {
     if (conf.title) { document.getElementById('title').textContent = conf.title; document.title = conf.title; }
     document.getElementById('meta').textContent = `generated ${meta.generated}`;
     document.getElementById('total').textContent = meta.total_events;
@@ -78,12 +88,23 @@ Promise.all([cfg, j('meta.json'), j('daily.json'), j('by-skill.json'), j('by-too
     const max = Math.max(...days.map(d => daily[d]), 1);
     document.getElementById('daily').innerHTML =
       days.map(d => `<div style="height:${Math.round(daily[d]/max*100)}%" title="${d}: ${daily[d]}"></div>`).join('');
-    rows(bySkill, 'byskill'); rows(byTool, 'bytool');
+    rows(bySkill, 'byskill'); rows(byTool, 'bytool'); rows(byEvent, 'byevent'); rows(byOS, 'byos');
+    const hours = Array.from({length:24}, (_,h) => String(h).padStart(2,'0'));
+    const hmax = Math.max(...hours.map(h => byHour[h]||0), 1);
+    document.getElementById('byhour').innerHTML =
+      hours.map(h => `<div style="height:${Math.round((byHour[h]||0)/hmax*100)}%" title="${h}:00 UTC — ${byHour[h]||0}"></div>`).join('');
+    const wdays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+    document.getElementById('byweekday').innerHTML =
+      wdays.map(d => `<div class="row"><span>${d.slice(0,3)}</span><b>${byWeekday[d]||0}</b></div>`).join('');
     if (conf.private_detail) {
       document.querySelectorAll('[data-private]').forEach(el => el.hidden = false);
       document.getElementById('filters').hidden = false;
-      const [byUser, byHost, recent] = await Promise.all([j('by-user.json'), j('by-host.json'), j('recent.json')]);
-      rows(byUser, 'byuser'); rows(byHost, 'byhost');
+      const [byUser, byHost, recent, byProject, usersPerSkill, activeDays, byClient] = await Promise.all([
+        j('by-user.json'), j('by-host.json'), j('recent.json'),
+        j('by-project.json').catch(()=>({})), j('users-per-skill.json').catch(()=>({})),
+        j('active-days.json').catch(()=>({})), j('by-client.json').catch(()=>({}))]);
+      rows(byUser, 'byuser'); rows(byHost, 'byhost'); rows(byProject, 'byproject');
+      rows(usersPerSkill, 'usersperskill'); rows(activeDays, 'activedays'); rows(byClient, 'byclient');
       RECENT = recent;
       const opt = (id, keys) => document.getElementById(id).innerHTML +=
         keys.sort().map(k => `<option>${k}</option>`).join('');
