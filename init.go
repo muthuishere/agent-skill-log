@@ -29,9 +29,12 @@ jobs:
     if: "!contains(github.event.head_commit.message, '[skip ci]')"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with: { go-version: 'stable' }
-      - run: go run github.com/muthuishere/agent-skill-log@main aggregate --repo .
+      - name: fetch logrepo binary
+        run: |
+          curl -fsSL -o /usr/local/bin/logrepo \
+            https://github.com/muthuishere/agent-skill-log/releases/latest/download/logrepo_linux_amd64
+          chmod +x /usr/local/bin/logrepo
+      - run: logrepo aggregate --repo .
       - run: |
           git config user.name logrepo-bot
           git config user.email logrepo@users.noreply.github.com
