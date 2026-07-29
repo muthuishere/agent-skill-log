@@ -1,0 +1,97 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-skill-log</title>
+<style>
+  :root { --bg:#fff; --fg:#1a1a2e; --muted:#6b7280; --card:#f4f5f7; --accent:#3b5bdb; --border:#e5e7eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111318; --fg:#e7e9ee; --muted:#9aa1ad; --card:#1b1e26; --accent:#7b96ff; --border:#2a2e38; }
+  }
+  :root[data-theme="dark"]  { --bg:#111318; --fg:#e7e9ee; --muted:#9aa1ad; --card:#1b1e26; --accent:#7b96ff; --border:#2a2e38; }
+  :root[data-theme="light"] { --bg:#fff; --fg:#1a1a2e; --muted:#6b7280; --card:#f4f5f7; --accent:#3b5bdb; --border:#e5e7eb; }
+  body { background:var(--bg); color:var(--fg); font:15px/1.5 system-ui,sans-serif; margin:0; padding:24px; }
+  h1 { font-size:20px; margin:0 0 2px; } .sub { color:var(--muted); font-size:13px; margin-bottom:18px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin-bottom:20px; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+  .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:0 0 8px; }
+  .big { font-size:28px; font-weight:600; }
+  .row { display:flex; justify-content:space-between; padding:3px 0; font-size:13px; gap:12px; }
+  .row span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .row b { font-variant-numeric:tabular-nums; }
+  .bars { display:flex; align-items:flex-end; gap:3px; height:70px; margin-top:8px; }
+  .bars div { flex:1; background:var(--accent); border-radius:2px 2px 0 0; min-height:2px; }
+  .tablewrap { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th,td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; }
+  td.props { max-width:420px; overflow:hidden; text-overflow:ellipsis; font-family:ui-monospace,monospace; font-size:12px; color:var(--muted); }
+  .tag { background:var(--card); border:1px solid var(--border); border-radius:99px; padding:1px 8px; font-size:12px; }
+  .filters { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 14px; }
+  select,input { background:var(--card); color:var(--fg); border:1px solid var(--border); border-radius:8px; padding:5px 9px; font-size:13px; }
+</style>
+<h1 id="title">agent-skill-log</h1>
+<div class="sub" id="meta">loading…</div>
+<div class="filters" id="filters" hidden>
+  <select id="f-skill"><option value="">all skills</option></select>
+  <select id="f-user"><option value="">all users</option></select>
+  <input type="date" id="f-from"> <input type="date" id="f-to">
+</div>
+<div class="grid">
+  <div class="card"><h2>Total events</h2><div class="big" id="total">–</div></div>
+  <div class="card"><h2>Daily volume (30d)</h2><div class="bars" id="daily"></div></div>
+  <div class="card"><h2>By skill</h2><div id="byskill"></div></div>
+  <div class="card"><h2>By tool</h2><div id="bytool"></div></div>
+  <div class="card" data-private hidden><h2>By user</h2><div id="byuser"></div></div>
+  <div class="card" data-private hidden><h2>By host</h2><div id="byhost"></div></div>
+</div>
+<div class="card tablewrap" data-private hidden>
+  <h2>Recent events</h2>
+  <table><thead><tr><th>ts</th><th>skill</th><th>event</th><th>tool</th><th>user</th><th>host</th><th>props</th></tr></thead>
+  <tbody id="recent"></tbody></table>
+</div>
+<script>
+const j = p => fetch(`summary/${p}?t=${Date.now()}`).then(r => { if (!r.ok) throw p; return r.json(); });
+const cfg = fetch('logui.config.json').then(r => r.ok ? r.json() : {}).catch(() => ({}));
+let RECENT = [];
+function rows(obj, el) {
+  document.getElementById(el).innerHTML = Object.entries(obj)
+    .sort((a,b) => b[1]-a[1]).slice(0,8)
+    .map(([k,v]) => `<div class="row"><span>${k}</span><b>${v}</b></div>`).join('') || '<div class="row"><span>—</span></div>';
+}
+function renderRecent() {
+  const s = document.getElementById('f-skill').value, u = document.getElementById('f-user').value;
+  const from = document.getElementById('f-from').value, to = document.getElementById('f-to').value;
+  const rowsHtml = RECENT.filter(e =>
+      (!s || e.source === s) && (!u || e.user === u) &&
+      (!from || e.ts >= from) && (!to || e.ts <= to + 'T23:59:59Z'))
+    .slice(0,150).map(e =>
+      `<tr><td>${e.ts}</td><td><span class="tag">${e.source}</span></td><td>${e.event}</td>
+       <td>${e.tool||''}</td><td>${e.user||''}</td><td>${e.host||''}</td>
+       <td class="props">${e.props ? JSON.stringify(e.props) : ''}</td></tr>`).join('');
+  document.getElementById('recent').innerHTML = rowsHtml || '<tr><td colspan="7">no matching events</td></tr>';
+}
+Promise.all([cfg, j('meta.json'), j('daily.json'), j('by-skill.json'), j('by-tool.json')])
+  .then(async ([conf, meta, daily, bySkill, byTool]) => {
+    if (conf.title) { document.getElementById('title').textContent = conf.title; document.title = conf.title; }
+    document.getElementById('meta').textContent = `generated ${meta.generated}`;
+    document.getElementById('total').textContent = meta.total_events;
+    const days = Object.keys(daily).sort().slice(-30);
+    const max = Math.max(...days.map(d => daily[d]), 1);
+    document.getElementById('daily').innerHTML =
+      days.map(d => `<div style="height:${Math.round(daily[d]/max*100)}%" title="${d}: ${daily[d]}"></div>`).join('');
+    rows(bySkill, 'byskill'); rows(byTool, 'bytool');
+    if (conf.private_detail) {
+      document.querySelectorAll('[data-private]').forEach(el => el.hidden = false);
+      document.getElementById('filters').hidden = false;
+      const [byUser, byHost, recent] = await Promise.all([j('by-user.json'), j('by-host.json'), j('recent.json')]);
+      rows(byUser, 'byuser'); rows(byHost, 'byhost');
+      RECENT = recent;
+      const opt = (id, keys) => document.getElementById(id).innerHTML +=
+        keys.sort().map(k => `<option>${k}</option>`).join('');
+      opt('f-skill', Object.keys(bySkill)); opt('f-user', Object.keys(byUser));
+      ['f-skill','f-user','f-from','f-to'].forEach(id =>
+        document.getElementById(id).addEventListener('change', renderRecent));
+      renderRecent();
+    }
+  })
+  .catch(e => document.getElementById('meta').textContent = 'failed to load summaries (' + e + ')');
+</script>

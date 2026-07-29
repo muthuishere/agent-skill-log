@@ -1,0 +1,42 @@
+name: publish
+on:
+  repository_dispatch:
+    types: [summaries-updated]
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch summaries from the log repo
+        env:
+          GH_TOKEN: ${{ secrets.LOGREPO_TOKEN || github.token }}
+        run: |
+          LOG_REPO=$(jq -r .log_repo logui.config.json)
+          PRIVATE=$(jq -r '.private_detail // false' logui.config.json)
+          mkdir -p summary
+          FILES="meta.json daily.json by-skill.json by-tool.json"
+          if [ "$PRIVATE" = "true" ]; then
+            FILES="$FILES by-user.json by-host.json by-skill-daily.json recent.json"
+          fi
+          for f in $FILES; do
+            gh api "repos/$LOG_REPO/contents/summary/$f" --jq .content 2>/dev/null \
+              | tr -d '\n' | base64 -d > "summary/$f" || echo '{}' > "summary/$f"
+          done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deployment
+        uses: actions/deploy-pages@v4

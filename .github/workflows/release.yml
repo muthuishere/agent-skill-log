@@ -1,0 +1,31 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: 'stable' }
+      - name: build matrix
+        run: |
+          mkdir -p dist
+          VER=${GITHUB_REF_NAME}
+          for os in darwin linux windows; do
+            for arch in amd64 arm64; do
+              ext=""; [ "$os" = "windows" ] && ext=".exe"
+              GOOS=$os GOARCH=$arch CGO_ENABLED=0 \
+                go build -ldflags "-s -w -X main.version=$VER" \
+                -o "dist/logrepo_${os}_${arch}${ext}" .
+            done
+          done
+          cp install.sh clients/analytics_log.py dist/
+          (cd dist && shasum -a 256 * > checksums.txt)
+      - name: create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
