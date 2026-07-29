@@ -118,7 +118,11 @@ func cmdInit(args []string) {
 		seedFile(uiRepo, "logui.config.json", string(conf)+"\n")
 		setTokenSecret(uiRepo)
 		// enable Pages (workflow build); 409 = already enabled
-		run("gh", "api", "-X", "POST", "repos/"+uiRepo+"/pages", "-f", "build_type=workflow")
+		if err := run("gh", "api", "-X", "POST", "repos/"+uiRepo+"/pages", "-f", "build_type=workflow"); err != nil &&
+			!strings.Contains(err.Error(), "409") {
+			fmt.Println("note: could not enable GitHub Pages — private repos need a paid plan.")
+			fmt.Println("      Use --public-ui (dashboard then shows aggregates only) or view locally with `logrepo ui`.")
+		}
 	}
 
 	// 3. user config
