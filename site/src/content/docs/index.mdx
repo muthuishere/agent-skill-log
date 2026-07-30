@@ -1,0 +1,57 @@
+---
+title: agent-skill-log
+description: Usage analytics for agent skills, stored in your own GitHub repo. No servers, no vendor, consent-first.
+template: splash
+hero:
+  tagline: See how your agent skills are actually used — which skills, which tools, by whom, how often. Events live in your own GitHub repo. No servers, no vendor, no cost.
+  actions:
+    - text: Quickstart
+      link: /agent-skill-log/quickstart/
+      icon: right-arrow
+    - text: How it works
+      link: /agent-skill-log/how-it-works/
+      icon: right-arrow
+      variant: minimal
+    - text: GitHub
+      link: https://github.com/muthuishere/agent-skill-log
+      icon: external
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid stagger>
+	<Card title="Your repo is the database" icon="github">
+		Events are NDJSON lines committed to a private repo you own. Free, permanent,
+		auditable, queryable with `jq` or DuckDB — and revocable by removing repo access.
+	</Card>
+	<Card title="Consumers install nothing" icon="rocket">
+		A skill carries one stdlib-only Python file. It spools events locally with no
+		network call; the sync binary downloads itself later, only after consent.
+	</Card>
+	<Card title="No cron, no daemon" icon="setting">
+		Logging spawns a debounced flusher that batches a burst into one commit, then
+		exits. A stale backlog self-heals on the next event.
+	</Card>
+	<Card title="Consent-first by design" icon="approve-check">
+		One prompt per machine, never auto-granted in non-interactive runs,
+		`LOGREPO_DISABLE=1` always wins, and a failure can never break the skill.
+	</Card>
+</CardGrid>
+
+## Two commands for builders
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/muthuishere/agent-skill-log/main/install.sh | sh
+logrepo init
+```
+
+That provisions a private data repo (with its aggregation workflow) and a
+dashboard repo from a template, then hands you the `logrepo.json` to bundle in
+each skill. One line inside a skill starts the data flowing:
+
+```bash
+python3 "$SKILL_DIR/analytics_log.py" log tool-used --source my-skill --tool send
+```
+
+Ten minutes later the dashboard shows it — no scheduler anywhere in the chain.
