@@ -42,8 +42,13 @@ How should the logging instructions be added?
 ```
 
 Choose 1 and it inserts the instruction block after the frontmatter — or refreshes
-the existing one, so re-running is always safe. If the directory has no `SKILL.md`,
-it creates a minimal one for you to fill in.
+the existing one, so re-running is always safe.
+
+**It only ever touches a real skill folder.** A folder counts as one when it
+contains `SKILL.md`. If the directory you pointed at has none, `onboard` asks for
+the right path and installs nothing until it finds one — it never creates a
+`SKILL.md`, and if there's nobody to ask (a piped or scripted run) it stops with a
+non-zero exit and writes no files at all.
 
 Non-interactive equivalents: `--update-skill`, `--separate-file`, `--print-only`.
 Other flags: `--source <name>`, `--log-repo owner/name`, and `--all

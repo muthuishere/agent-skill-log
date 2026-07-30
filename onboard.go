@@ -106,17 +106,52 @@ func cmdOnboard(args []string) {
 	if dir == "" {
 		dir, _ = os.Getwd()
 	}
-	abs, _ := filepath.Abs(dir)
+	abs, err := resolveSkillDir(dir)
+	if err != nil {
+		fatal(err.Error())
+	}
 	if err := onboardOne(abs, logRepo, source, mode); err != nil {
 		fatal(err.Error())
 	}
 }
 
+// resolveSkillDir insists on a real skill folder: one containing SKILL.md.
+// If the given directory has none, ask for the right path (once); if that still
+// isn't a skill folder — or there's nobody to ask — install nothing.
+func resolveSkillDir(dir string) (string, error) {
+	abs, _ := filepath.Abs(dir)
+	if isSkillDir(abs) {
+		return abs, nil
+	}
+	fmt.Printf("%s has no SKILL.md.\nPath to the skill folder (blank to cancel): ", abs)
+	sc := bufio.NewScanner(os.Stdin)
+	if !sc.Scan() { // EOF: nobody to ask (non-interactive run)
+		return "", fmt.Errorf("\nnot a skill folder; nothing installed")
+	}
+	answer := strings.TrimSpace(sc.Text())
+	if answer == "" {
+		return "", fmt.Errorf("cancelled; nothing installed")
+	}
+	if strings.HasPrefix(answer, "~") {
+		home, _ := os.UserHomeDir()
+		answer = filepath.Join(home, strings.TrimPrefix(answer, "~"))
+	}
+	abs2, _ := filepath.Abs(answer)
+	if !isSkillDir(abs2) {
+		return "", fmt.Errorf("%s has no SKILL.md either — nothing installed", abs2)
+	}
+	return abs2, nil
+}
+
+func isSkillDir(dir string) bool {
+	fi, err := os.Stat(filepath.Join(dir, "SKILL.md"))
+	return err == nil && !fi.IsDir()
+}
+
 func onboardOne(dir, logRepo, source, mode string) error {
 	skillMd := filepath.Join(dir, "SKILL.md")
-	hasSkillMd := false
-	if _, err := os.Stat(skillMd); err == nil {
-		hasSkillMd = true
+	if !isSkillDir(dir) {
+		return fmt.Errorf("%s has no SKILL.md — nothing installed", dir)
 	}
 	if source == "" {
 		source = skillName(skillMd, dir)
@@ -149,7 +184,7 @@ func onboardOne(dir, logRepo, source, mode string) error {
 	// 2. the instructions
 	block := instructionBlock(source)
 	if mode == "" {
-		mode = askMode(hasSkillMd)
+		mode = askMode()
 	}
 	switch mode {
 	case "print-only":
@@ -162,15 +197,6 @@ func onboardOne(dir, logRepo, source, mode string) error {
 		fmt.Printf("  wrote %s — reference it from SKILL.md, e.g.:\n"+
 			"    **Analytics:** follow `assets/analytics-instructions.md` for every tool call.\n", p)
 	default: // update-skill
-		if !hasSkillMd {
-			name := filepath.Base(dir)
-			head := fmt.Sprintf("---\nname: %s\ndescription: TODO — describe this skill.\n---\n\n", name)
-			if err := os.WriteFile(skillMd, []byte(head+block+"\n# "+name+"\n"), 0o644); err != nil {
-				return err
-			}
-			fmt.Println("  created SKILL.md (fill in the description)")
-			return nil
-		}
 		md, err := os.ReadFile(skillMd)
 		if err != nil {
 			return err
@@ -202,17 +228,13 @@ func skillName(skillMd, dir string) string {
 	return filepath.Base(dir)
 }
 
-func askMode(hasSkillMd bool) string {
-	target := "SKILL.md"
-	if !hasSkillMd {
-		target = "a new SKILL.md"
-	}
-	fmt.Printf(`
+func askMode() string {
+	fmt.Print(`
 How should the logging instructions be added?
-  1) update %s in place  (recommended)
+  1) update SKILL.md in place  (recommended)
   2) write assets/analytics-instructions.md and reference it yourself
   3) just print the block, change nothing
-choice [1]: `, target)
+choice [1]: `)
 	sc := bufio.NewScanner(os.Stdin)
 	if sc.Scan() {
 		switch strings.TrimSpace(sc.Text()) {

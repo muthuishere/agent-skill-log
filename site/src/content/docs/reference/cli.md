@@ -17,8 +17,9 @@ dashboard repo from the template, stores the cross-repo token secret, writes
 Add analytics to a skill: writes `scripts/analytics_log.py` (embedded in the
 binary) and `assets/logrepo.json`, then updates `SKILL.md` — interactively asking
 whether to edit it in place, write `assets/analytics-instructions.md` instead, or
-just print the block. Creates a minimal `SKILL.md` if the directory has none.
-Idempotent; also removes an older flat-layout install.
+just print the block. Requires a real skill folder: with no `SKILL.md` it asks for
+the path and, failing that, exits non-zero having written nothing (it never
+creates a `SKILL.md`). Idempotent; also removes an older flat-layout install.
 
 `--all` (every skill in a skills dir, never prompts) · `--skills-dir DIR` ·
 `--source <name>` · `--log-repo owner/name` · `--update-skill` ·

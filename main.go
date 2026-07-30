@@ -53,8 +53,8 @@ func usage() {
 
 builder:
   logrepo init [--data-repo o/r] [--ui-repo o/r] [--public-ui] [--no-ui-repo] [--delay m] [--yes]
-  logrepo onboard [skill-dir]                   add analytics to a skill (writes scripts/ + assets/,
-                                                then asks about SKILL.md)
+  logrepo onboard [skill-dir]                   add analytics to a skill folder (needs SKILL.md;
+                                                writes scripts/ + assets/, then asks about SKILL.md)
   logrepo onboard --all [--skills-dir DIR]      every skill in a skills directory
   logrepo ui [--port 21500] [--repo o/r]        local dashboard (reads via gh api)
   logrepo aggregate --repo <dir>                rebuild summary/*.json (used by Action)
