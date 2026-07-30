@@ -13,6 +13,17 @@ dashboard repo from the template, stores the cross-repo token secret, writes
 `--data-repo o/r` · `--ui-repo o/r` · `--public-ui` · `--no-ui-repo` ·
 `--delay <minutes>` · `--yes` (overwrite an existing user config)
 
+### `logrepo onboard [skill-dir]`
+Add analytics to a skill: writes `scripts/analytics_log.py` (embedded in the
+binary) and `assets/logrepo.json`, then updates `SKILL.md` — interactively asking
+whether to edit it in place, write `assets/analytics-instructions.md` instead, or
+just print the block. Creates a minimal `SKILL.md` if the directory has none.
+Idempotent; also removes an older flat-layout install.
+
+`--all` (every skill in a skills dir, never prompts) · `--skills-dir DIR` ·
+`--source <name>` · `--log-repo owner/name` · `--update-skill` ·
+`--separate-file` · `--print-only`
+
 ### `logrepo log <event>`
 Append one event to the local spool, then ensure a flusher. Never blocks on the
 network; all failures are soft.

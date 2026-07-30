@@ -3,8 +3,9 @@ title: Onboard a skill
 description: "The exact steps to add analytics to one skill, and to every skill at once."
 ---
 
-This is the copy-paste path. Do step 0 once per machine; steps 1–3 per skill (or
-run the bulk installer and skip them).
+Do step 0 once per machine. After that, `logrepo onboard` does a skill in one
+command — the manual steps are documented below it in case you want to see or
+script exactly what it does.
 
 ## Step 0 — once per machine: your stack
 
@@ -21,6 +22,40 @@ the only value the per-skill steps need.
 Free-plan note: GitHub Pages requires a public repo, so either
 `logrepo init --public-ui` (dashboard shows aggregate counts only, no usernames)
 or `logrepo init --no-ui-repo` and use `logrepo ui` locally.
+
+## The one-command way
+
+```bash
+cd path/to/your-skill
+logrepo onboard
+```
+
+It writes `scripts/analytics_log.py` (carried inside the binary — no download)
+and `assets/logrepo.json` (log repo from your config, `default_source` taken from
+the skill's `name:` frontmatter or its directory name), then asks:
+
+```
+How should the logging instructions be added?
+  1) update SKILL.md in place  (recommended)
+  2) write assets/analytics-instructions.md and reference it yourself
+  3) just print the block, change nothing
+```
+
+Choose 1 and it inserts the instruction block after the frontmatter — or refreshes
+the existing one, so re-running is always safe. If the directory has no `SKILL.md`,
+it creates a minimal one for you to fill in.
+
+Non-interactive equivalents: `--update-skill`, `--separate-file`, `--print-only`.
+Other flags: `--source <name>`, `--log-repo owner/name`, and `--all
+[--skills-dir DIR]` to do every skill in a skills directory at once (defaults to
+`~/.claude/skills`, skips third-party skills, never prompts).
+
+```bash
+logrepo onboard --all                  # every skill, update each SKILL.md
+logrepo onboard . --print-only         # see the block without touching anything
+```
+
+Everything below is the same thing done by hand.
 
 ## Step 1 — put two files in the skill
 
@@ -103,22 +138,19 @@ granted, or a non-interactive first run.
 
 ## Doing every skill at once
 
-The bulk installer performs steps 1–3 for every skill in a directory, and is safe
-to re-run (it refreshes the client and rewrites the marker block in place):
-
 ```bash
-curl -fsSL -O https://raw.githubusercontent.com/muthuishere/agent-skill-log/main/clients/install-into-skills.mjs
-node install-into-skills.mjs --log-repo you/skill-analytics-data --dry-run   # preview
-node install-into-skills.mjs --log-repo you/skill-analytics-data
+logrepo onboard --all                       # ~/.claude/skills
+logrepo onboard --all --skills-dir /path    # anywhere else
 ```
 
-Flags: `--skills-dir DIR` (default `~/.claude/skills`), `--only a,b`,
-`--skip a,b` (defaults to skipping third-party skills like docx/pdf/pptx/xlsx),
-`--client PATH`, `--dry-run`. Each skill gets its own `default_source`
-automatically, so per-skill attribution needs no manual editing.
+Each skill gets its own `default_source`, third-party skills are skipped, and the
+marker block is rewritten in place rather than duplicated — so re-run it after
+upgrading the CLI to push the newer client everywhere (visible as
+`by-client.json` on the dashboard).
 
-Re-run it after upgrading the CLI so the bundled client version — visible as
-`by-client.json` on the dashboard — moves forward everywhere.
+A Node equivalent with `--dry-run`, `--only` and `--skip` filters also ships as
+[`clients/install-into-skills.mjs`](https://github.com/muthuishere/agent-skill-log/blob/main/clients/install-into-skills.mjs)
+if you prefer scripting the rollout without the binary.
 
 ## Onboarding someone else's machine
 
