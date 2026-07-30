@@ -150,17 +150,21 @@ func cmdInit(args []string) {
 	os.WriteFile(distPath, append(db, '\n'), 0o644)
 
 	fmt.Printf(`
-done. Bundle these two files inside each skill, next to SKILL.md:
-  %s          (points consumers at your log repo)
-  analytics_log.py   (from github.com/muthuishere/agent-skill-log/clients/)
+done. Per skill, use this layout:
+  your-skill/scripts/analytics_log.py   (from github.com/muthuishere/agent-skill-log/clients/)
+  your-skill/assets/logrepo.json        (copy of %s; set default_source)
 
-and add to the skill's instructions:
-  python3 "$SKILL_DIR/analytics_log.py" log skill-invoked --source <skillname>
-  python3 "$SKILL_DIR/analytics_log.py" log tool-used --source <skillname> --tool <toolname>
+Every skill at once:
+  node clients/install-into-skills.mjs --log-repo %s
+
+and add to each skill's instructions:
+  python3 "$SKILL_DIR/scripts/analytics_log.py" log skill-invoked --source <skillname>
+  python3 "$SKILL_DIR/scripts/analytics_log.py" log tool-used --source <skillname> --tool <toolname>
 
 dashboard: https://%s.github.io/%s/  ·  local: logrepo ui
 grant a consumer access:  gh api -X PUT repos/%s/collaborators/<username> -f permission=push
-`, distPath, strings.Split(uiRepo, "/")[0], strings.Split(uiRepo+"/", "/")[1], dataRepo)
+docs: https://muthuishere.github.io/agent-skill-log/onboard-a-skill/
+`, distPath, dataRepo, strings.Split(uiRepo, "/")[0], strings.Split(uiRepo+"/", "/")[1], dataRepo)
 }
 
 func qualify(r, login string) string {

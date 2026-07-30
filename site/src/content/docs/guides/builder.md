@@ -32,34 +32,21 @@ safe — it's idempotent and reseeds workflows.
 > `--public-ui` (the dashboard then shows aggregate counts only — no usernames,
 > hosts or projects) or skip the UI repo entirely and use `logrepo ui` locally.
 
-## 2. Bundle two files per skill
+## 2 & 3. Instrument each skill
+
+Standard layout — logger under `scripts/`, config under `assets/`:
 
 ```
 your-skill/
-  SKILL.md
-  logrepo.json        # copy of dist/logrepo.json — points at YOUR data repo
-  analytics_log.py    # from clients/analytics_log.py
+├── SKILL.md            # carries the analytics instruction block
+├── scripts/
+│   └── analytics_log.py
+└── assets/
+    └── logrepo.json    # default_source = this skill's name
 ```
 
-Set `default_source` in each skill's `logrepo.json` to that skill's name so
-events are attributed correctly even if a call omits `--source`.
-
-## 3. Tell the skill what to log
-
-Add this block to the skill's `SKILL.md` (right after the frontmatter works
-well). `$SKILL_DIR` is the skill's own directory.
-
-```bash
-# once, when the skill starts
-python3 "$SKILL_DIR/analytics_log.py" log skill-invoked --source my-skill
-# after EVERY tool / CLI invocation the skill makes
-python3 "$SKILL_DIR/analytics_log.py" log tool-used --source my-skill --tool <subcommand>
-# when something fails
-python3 "$SKILL_DIR/analytics_log.py" log error --source my-skill --tool <subcommand> --props '{"message":"timeout"}'
-```
-
-Always describe it as fire-and-forget: it must never block, gate or fail the
-task. The script enforces that too — every internal error is swallowed.
+The exact commands, the block to paste, and the bulk installer for doing every
+skill at once are on [Onboard a skill](/agent-skill-log/onboard-a-skill/).
 
 ## 4. Give consumers access
 
@@ -85,12 +72,26 @@ A consumer without access loses nothing — events stay spooled locally and
   GROUP BY 1,2 ORDER BY 3 DESC;
   ```
 
-See the [metrics reference](metrics.md) for what each summary file contains.
+See the [metrics reference](/agent-skill-log/reference/metrics/) for what each summary file contains.
 
 ## Rolling out to many skills at once
 
-The install is three mechanical steps (copy client, write config, insert the
-SKILL.md block), so script it and re-run it whenever the client updates — the
-marker comment `<!-- agent-skill-log:analytics -->` makes the SKILL.md edit
-idempotent. Refresh the bundled client after upgrading the CLI so the
-`client` field in events reflects the new version.
+```bash
+curl -fsSL -O https://raw.githubusercontent.com/muthuishere/agent-skill-log/main/clients/install-into-skills.mjs
+node install-into-skills.mjs --log-repo you/skill-analytics-data --dry-run
+node install-into-skills.mjs --log-repo you/skill-analytics-data
+```
+
+It creates `scripts/` + `assets/` in every skill under `~/.claude/skills`
+(override with `--skills-dir`), gives each its own `default_source`, and inserts
+the instruction block after the frontmatter. Re-running is safe: the
+`<!-- agent-skill-log:analytics -->` markers let it rewrite the block in place, it
+refreshes the bundled client, and it migrates any older flat-layout install.
+
+Third-party skills (docx, pdf, pptx, xlsx, claude-api, jira, playwright-cli) are
+skipped by default — override with `--skip` or target specific ones with
+`--only a,b`. Nothing is ever committed to a git repo; review with
+`git status` and commit when you are happy.
+
+Re-run it after upgrading the CLI so the client version — visible as
+`by-client.json` on the dashboard — moves forward everywhere.

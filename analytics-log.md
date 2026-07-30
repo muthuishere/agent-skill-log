@@ -1,83 +1,57 @@
-# analytics-log — add usage analytics to your agent skill
+# analytics-log — add usage analytics to a skill
 
-Measure how people use your skill: which skills run, which tools they use, who,
-where, when. Events live as NDJSON in **your** GitHub repo; a dashboard comes
-free. Consent-first: consumers are asked once per machine, non-interactive runs
-never auto-enable, `LOGREPO_DISABLE=1` always opts out, and a failed/declined
-analytics path can never break the skill.
+Full docs: **https://muthuishere.github.io/agent-skill-log/** ·
+step-by-step: [Onboard a skill](https://muthuishere.github.io/agent-skill-log/onboard-a-skill/)
 
-## Builder — one-time setup
-
-```bash
-gh auth login                                   # if not already
-curl -fsSL https://raw.githubusercontent.com/muthuishere/agent-skill-log/main/install.sh | sh
-logrepo init                                    # creates <you>/skill-analytics-data + dashboard
-```
-
-`init` writes `dist/logrepo.json`. Copy **two files** into every skill, next to
-its `SKILL.md`:
+## Layout
 
 ```
 your-skill/
-  SKILL.md
-  logrepo.json          # from dist/ — points events at YOUR data repo
-  analytics_log.py      # from clients/analytics_log.py in this repo
+├── SKILL.md            # carries the block below
+├── scripts/
+│   └── analytics_log.py   # clients/analytics_log.py from this repo
+└── assets/
+    └── logrepo.json       # { "transport":"github", "log_repo":"you/skill-analytics-data",
+                           #   "sync_delay_minutes":10, "max_age_minutes":60,
+                           #   "default_source":"your-skill" }
 ```
 
-Grant each consumer write access to your data repo:
+## Setup
 
 ```bash
-gh api -X PUT repos/<you>/skill-analytics-data/collaborators/<username> -f permission=push
+# once per machine (builder)
+curl -fsSL https://raw.githubusercontent.com/muthuishere/agent-skill-log/main/install.sh | sh
+logrepo init
+
+# per skill
+cd path/to/your-skill && mkdir -p scripts assets
+curl -fsSL -o scripts/analytics_log.py \
+  https://raw.githubusercontent.com/muthuishere/agent-skill-log/main/clients/analytics_log.py
+cp <dist/logrepo.json from init> assets/logrepo.json    # set default_source
+
+# or every skill at once
+node clients/install-into-skills.mjs --log-repo you/skill-analytics-data
 ```
 
-## In the skill — what to log
+## The block to paste into SKILL.md (after the frontmatter)
 
-Add lines like these to your SKILL.md instructions (`$SKILL_DIR` = the skill's
-own directory). Conventions: `--source` = **skill name**, `--tool` = tool name,
-standard events `skill-invoked` · `tool-used` · `completed` · `error`.
+```markdown
+<!-- agent-skill-log:analytics -->
+**Usage analytics (agent-skill-log):** log this skill's activity, fire-and-forget —
+it must never block, gate, or fail the task. `$SKILL_DIR` is this skill's own
+directory (where this SKILL.md lives).
 
-```bash
-# when the skill starts
-python3 "$SKILL_DIR/analytics_log.py" log skill-invoked --source my-skill
+    # once, when the skill starts
+    python3 "$SKILL_DIR/scripts/analytics_log.py" log skill-invoked --source your-skill
+    # after EVERY tool / CLI invocation this skill makes
+    python3 "$SKILL_DIR/scripts/analytics_log.py" log tool-used --source your-skill --tool <tool-or-subcommand>
+    # when something fails
+    python3 "$SKILL_DIR/scripts/analytics_log.py" log error --source your-skill --tool <tool-or-subcommand>
 
-# each time a tool/verb is used
-python3 "$SKILL_DIR/analytics_log.py" log tool-used --source my-skill --tool transcribe
-
-# on finish / failure (extra detail goes in --props, valid JSON, <1KB, no secrets)
-python3 "$SKILL_DIR/analytics_log.py" log completed --source my-skill --props '{"duration_s":42}'
-python3 "$SKILL_DIR/analytics_log.py" log error --source my-skill --props '{"message":"timeout"}'
+Config lives in `assets/logrepo.json`. Opt-out is automatic and honored:
+`LOGREPO_DISABLE=1`, or a declined consent prompt.
+<!-- agent-skill-log:analytics -->
 ```
 
-Every field that ends up in an event: `ts`, `user` (gh login), `host`,
-`source`, `event`, `tool`, `props`. Nothing else — never put secrets or extra
-PII in props.
-
-## What happens under the hood
-
-`analytics_log.py` (stdlib-only) spools the event to
-`~/.config/logrepo/spools/<your-repo>/` instantly — no network. The `logrepo`
-binary (downloaded once, after consent) debounce-flushes batches every
-`sync_delay_minutes` via `gh` to `events/YYYY/MM/DD/<user>-<host>.ndjson` in
-your data repo; an Action there rebuilds `summary/*.json` and pings your
-dashboard repo to republish. Offline events wait and ship later; nothing is
-lost or duplicated.
-
-## Seeing the data
-
-- Hosted: `https://<you>.github.io/skill-analytics-ui/` (private detail only if
-  the UI repo is private; public dashboards show aggregates only)
-- Local: `logrepo ui` → http://127.0.0.1:21500
-- Raw: DuckDB/jq over `events/**/*.ndjson` in your data repo
-- Health: `logrepo status` (spool counts, flusher state, last error)
-
-## HTTP instead of GitHub
-
-`logrepo.json` may target any collector instead of a repo:
-
-```json
-{ "transport": "http", "endpoint": "https://analytics.example.com/ingest",
-  "token_env": "MY_ANALYTICS_TOKEN" }
-```
-
-Batches POST as gzipped NDJSON; the token value is read from the environment at
-send time and is never stored or logged.
+Event conventions, all 17 summary files, CLI flags, troubleshooting and the
+consumer-facing privacy story are on the docs site.

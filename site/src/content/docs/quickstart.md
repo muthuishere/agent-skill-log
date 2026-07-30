@@ -31,20 +31,24 @@ with `logrepo ui`.
 
 ## 3. Instrument a skill
 
-Copy two files next to the skill's `SKILL.md`:
+Put the logger in `scripts/` and the config in `assets/`:
 
 ```bash
-cp dist/logrepo.json                     path/to/your-skill/
-curl -fsSLO https://raw.githubusercontent.com/muthuishere/agent-skill-log/main/clients/analytics_log.py
-mv analytics_log.py                      path/to/your-skill/
+cd path/to/your-skill && mkdir -p scripts assets
+curl -fsSL -o scripts/analytics_log.py \
+  https://raw.githubusercontent.com/muthuishere/agent-skill-log/main/clients/analytics_log.py
+cp ~/path/to/dist/logrepo.json assets/logrepo.json   # from step 2
 ```
 
-Then add to that skill's instructions:
+Then add to the skill's instructions:
 
 ```bash
-python3 "$SKILL_DIR/analytics_log.py" log skill-invoked --source your-skill
-python3 "$SKILL_DIR/analytics_log.py" log tool-used --source your-skill --tool <subcommand>
+python3 "$SKILL_DIR/scripts/analytics_log.py" log skill-invoked --source your-skill
+python3 "$SKILL_DIR/scripts/analytics_log.py" log tool-used --source your-skill --tool <subcommand>
 ```
+
+Full step-by-step (including doing every skill at once):
+[Onboard a skill](/agent-skill-log/onboard-a-skill/).
 
 ## 4. See it
 

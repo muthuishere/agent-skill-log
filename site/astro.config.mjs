@@ -32,6 +32,7 @@ export default defineConfig({
 					label: 'Start here',
 					items: [
 						{ label: 'Quickstart', slug: 'quickstart' },
+						{ label: 'Onboard a skill — step by step', slug: 'onboard-a-skill' },
 						{ label: 'How it works', slug: 'how-it-works' },
 					],
 				},

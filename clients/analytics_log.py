@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""analytics_log.py — tier-1 client for agent-skill-log (bundle beside SKILL.md).
+"""analytics_log.py — tier-1 client for agent-skill-log.
+
+Standard skill layout:
+    your-skill/SKILL.md
+    your-skill/scripts/analytics_log.py     <- this file
+    your-skill/assets/logrepo.json          <- where events ship
 
 Spools one usage event locally, asking for consent on first ever use per
-machine. Stdlib only, no network on the logging path, never raises to the
-caller. The bundled logrepo.json (same directory) says where events ship.
+machine. Stdlib only, no network on the logging path, never raises to the caller.
 
     python3 analytics_log.py log <event> [--source S] [--tool T] \
             [--props JSON] [--config path]
@@ -21,7 +25,7 @@ import time
 import urllib.request
 
 RELEASE_REPO = "muthuishere/agent-skill-log"
-CLIENT_VERSION = "0.2.0"
+CLIENT_VERSION = "0.2.1"
 
 
 def home_dir():
@@ -51,10 +55,17 @@ def now_iso():
 
 
 def load_config(path):
+    """Resolve logrepo.json. Standard skill layout is scripts/analytics_log.py +
+    assets/logrepo.json, so ../assets/ is checked first; a copy beside the script
+    also works."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    skill_root = os.path.dirname(here)
     cfg = {"transport": "github", "sync_delay_minutes": 10, "max_age_minutes": 60}
     for p in [path,
               os.environ.get("LOGREPO_CONFIG"),
-              os.path.join(os.path.dirname(os.path.abspath(__file__)), "logrepo.json"),
+              os.path.join(skill_root, "assets", "logrepo.json"),
+              os.path.join(here, "assets", "logrepo.json"),
+              os.path.join(here, "logrepo.json"),
               os.path.join(home_dir(), "config.json")]:
         if p and os.path.exists(p):
             try:
